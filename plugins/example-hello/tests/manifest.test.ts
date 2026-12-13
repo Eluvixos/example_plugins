@@ -30,6 +30,10 @@ describe('example-hello manifest', () => {
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
     expect(manifest.id.startsWith('core-')).toBe(false);
     expect(manifest.category).not.toBe('core_role');
+    // Capability metadata (SPEC.md §3.7): the demo provides no named
+    // capability and conflicts with nothing.
+    expect(manifest.provides).toEqual([]);
+    expect(manifest.conflicts).toEqual([]);
   });
 
   it('is a custom (non-official) plugin, with provenance pointing at this repo', () => {

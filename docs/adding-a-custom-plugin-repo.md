@@ -14,9 +14,12 @@ Read this first, because it decides what you can do today.
 
 **Built today (repo-authoring side):** the plugin contract (manifest
 schema, compiler hook, Go manifest reader, drift gate — monorepo PR
-[#263](https://github.com/axonwall/axonwall/pull/263)), the official
-plugins repo layout and tooling, and this example repo. You can author
-a custom plugin repo now, validate it, and have it be a correct repo.
+[#263](https://github.com/axonwall/axonwall/pull/263)), the capability
+metadata merged 2026-12-13 (manifest `provides`/`conflicts`, DesiredState
+backend enums, DNS record declarations — `axonwall/plugins` PR #1 and
+monorepo PR #290), the official plugins repo layout and tooling, and
+this example repo. You can author a custom plugin repo now, validate
+it, and have it be a correct repo.
 
 **Not built yet (appliance side):** the registration facility — the
 DesiredState `pluginRepos[]` section, the console "Plugin Sources"
@@ -116,9 +119,31 @@ The full field reference is the official repo's
 | **nftHooks** | Declarative metadata (table, chain, priority) saying which nft table/chain this plugin's rules belong to. The nft compiler uses the plugin's compile hook functions, not this field. |
 | **menuEntry** | Console sidebar/menu entry (`title`, `path`, optional `icon`). TS-side only. |
 | **dependencies** | Plugin ids this plugin depends on. Every entry must resolve to an id in this catalog or a monorepo core id (`core-firewall`, `core-nas`, `core-k3s`, `core-virt`, `core-vigilante`); anything else fails validation with the id named. Dependencies may cross repos (a custom plugin may depend on an official plugin or on a plugin from another registered repo). |
+| **provides** | Optional capability names this plugin provides (e.g. `directory`, `dns-authority`, `kerberos`, `mail`); default `[]`. Entries match `^[a-z0-9-]+$` and must be unique. Multiple plugins may provide the same capability (lightweight and enterprise tiers). See "Capability selection" below. |
+| **conflicts** | Optional plugin ids this plugin cannot run alongside (e.g. `freeipa` conflicts with `directory-ldap`); default `[]`. Entries match `^[a-z0-9-]+$`, must be unique, must not include the plugin's own id, and need not resolve in this catalog. |
 | **source** | Provenance: which repo this definition comes from. See below. |
 | **privileges** | Declared privileges. Declarative today, not enforced by any sandbox (see "Trust"). |
 | **ldapIntegration** | LDAP spec. `serviceAccountCn` is required when present; groups need a `gidNumber` in 1000–65535. |
+
+### Capability selection (`provides` / `conflicts`)
+
+Two-tier capabilities (directory, DNS authority, mail) are selected by
+DesiredState backend enums in the monorepo — `identity.backend`:
+`openldap` | `freeipa`; `dnsAuthority.backend`: `bind9` | `freeipa`;
+`mailGateway.backend`: `mail-gateway` | `enterprise` — plus cross-field
+validation. `provides`/`conflicts` make that selection declarative and
+console-visible; they do not by themselves select or exclude anything.
+
+Most plugins need neither field: omit them (or declare empty arrays,
+as `example-hello` does) to say "provides no named capability, conflicts
+with nothing". Declare `provides` only if your plugin genuinely fills a
+named capability row, and `conflicts` only for a plugin it truly cannot
+run alongside. Note the honest limit: declaring `provides: ["directory"]`
+does not make a custom plugin selectable as the directory backend — the
+enum values are fixed in the monorepo schema, so a new backend tier is a
+monorepo change, not a manifest change. And `conflicts` here is not the
+id-conflict policy under "Identity and conflicts" below: that decides
+which definition wins when two repos ship the same id.
 
 ### `source` provenance
 
@@ -174,6 +199,26 @@ The important properties:
   from `@axonwall/lib` and delete the local structural stand-ins in
   the compile file. The monorepo's `NftPluginHook` type is the
   authority.
+
+### DNS record declarations
+
+If your plugin owns DNS records (MX/SPF/DKIM/DMARC, SRV records, …),
+declare them as data — `{ zone?, name, type, value, ttl?, owner?,
+priority? }`, type one of `A AAAA CNAME MX NS PTR SRV TXT CAA`, ttl
+60–86400 — for the active DNS backend to render (BIND9 lightweight, or
+FreeIPA's integrated BIND), instead of writing zone files yourself.
+Declarations come from DesiredState zone records
+(`dnsAuthority.zones[].records[]`) and from plugin compiler output (the
+official mail-gateway's `compileMailRecordDeclarations()` is the worked
+example) handed to the `dns-authority` compiler. They are **not** a
+manifest field — there is no `records` field in `plugin.json`, and the
+exact field set means an invented one is rejected; a manifest-only
+runtime plugin cannot declare records. Name your plugin/capability as
+`owner`; invalid or injection-shaped declarations are rejected with a
+warning, a CNAME cannot coexist with other records at the same name,
+and if two owners declare the same name+type with different values the
+renderer keeps the first and warns naming both — never rely on
+overriding another plugin's record. Full rules: SPEC.md §5.5.
 
 ### Configuration
 
@@ -273,7 +318,8 @@ node scripts/validate-catalog.mjs --check # validate only; exits 1 if catalog.js
 
 It validates every `plugin.json` against the contract (exact field
 set, id rule, no `core-*` ids, no `core_role`, fail-closed sha256
-pins, dependency resolution, duplicate ids, pinned-SHA `source.ref`)
+pins, dependency resolution, `provides`/`conflicts` shape — pattern,
+uniqueness, no self-conflict — duplicate ids, pinned-SHA `source.ref`)
 and regenerates `catalog.json` sorted by id. CI runs `--check` plus
 the validator tests (`node --test scripts/validate-catalog.test.mjs`,
 no dependencies) and the example plugin's tests (vitest — see

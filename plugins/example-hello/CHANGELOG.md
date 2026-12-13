@@ -1,5 +1,11 @@
 # Changelog — example-hello
 
+## Unreleased
+
+- Manifest now declares the optional capability fields explicitly
+  (`provides: []`, `conflicts: []`) to show the merged contract shape;
+  no behavior change.
+
 ## 0.1.0 — 2026-12-07
 
 Initial demo release.

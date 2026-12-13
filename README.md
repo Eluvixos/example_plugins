@@ -77,7 +77,17 @@ The contract was extracted in Batch 0 (monorepo PR
 merged 2026-12-07): a source-agnostic nft hook registry replaces the
 static plugin-compiler imports, a Go manifest reader builds
 `PluginDefinition` values from `plugin.json`, and a CI drift gate
-asserts the TypeScript manifest and the Go definition agree.
+asserts the TypeScript manifest and the Go definition agree. The
+capability program (official plugins PR #1 and monorepo PR #290, merged
+2026-12-13) added optional manifest `provides`/`conflicts` capability
+metadata, DesiredState backend enums that select the active provider
+for two-tier capabilities (directory, DNS authority, mail), and DNS
+record declarations a plugin's compiler emits for the active DNS
+backend to render. `example-hello` provides no capability and declares
+no records — its manifest shows both new fields as empty arrays. The
+schema and validator in this repo are copied from the official repo's
+merged state, so they accept the new fields; SPEC.md §3.7 and §5.5 are
+the rules.
 
 ## How a custom repo reaches an appliance
 

@@ -10,6 +10,8 @@
       "cliBinaries": [],
       "defaultEnabled": false,
       "dependencies": [],
+      "provides": [],
+      "conflicts": [],
       "description": "Demo plugin: writes a greeting file from its config. Installs nothing, enables no services, and emits no firewall rules. Copy this plugin to start your own.",
       "env": {},
       "id": "example-hello",
