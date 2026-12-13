@@ -8,9 +8,11 @@ read this spec as a claim that registration works today — it does not.
 valid Axonwall custom plugin repo, and the rules the appliance applies
 to it. It is grounded in the Batch 0 contract (monorepo PR
 [#263](https://github.com/axonwall/axonwall/pull/263), merged
-2026-12-07), the official plugins repo
-([`axonwall/plugins`](https://github.com/axonwall/plugins), main
-`909a58193b64`), the custom plugin repos design
+2026-12-07), the capability program (official plugins repo
+[`axonwall/plugins`](https://github.com/axonwall/plugins) PR #1, merged
+2026-12-13 as `7508f910ff96`, and monorepo PR #290, merged 2026-12-13 —
+manifest `provides`/`conflicts`, DesiredState backend enums, and DNS
+record declarations, §3.7 and §5.5), the custom plugin repos design
 (`~/scratch/plugins-custom-repos-design.md`), and the worked reference
 implementation in this repo (`axonwall/example_plugins`, PR #1).
 
@@ -39,8 +41,8 @@ plugin's compiler produces.
 - The plugin manifest (`plugin.json`) — every field, its type, and its
   validation rules (§3).
 - The catalog (`catalog.json`) — format, generation, and failure rules (§4).
-- The compile contract — the hook registry shape and what `compile/`
-  may contain (§5).
+- The compile contract — the hook registry shape, DNS record
+  declarations, and what `compile/` may contain (§5).
 - The config schema (`config.schema.json`) (§6).
 - Trust and signing (§7), the multi-source model (§8), update tracking
   (§9), and the offline / air-gapped story (§10).
@@ -129,13 +131,16 @@ tooling and pass validation with zero edits to it. The only
 repo-specific values are the plugin manifests themselves and the
 `source` blocks they carry.
 
-### 2.4 SHA-256 repositories
+### 2.4 SHA-1 and SHA-256 repositories
 
-New GitHub repositories created on 2026-12-05 defaulted to SHA-256.
-This repo (`axonwall/example_plugins`) is SHA-256. Any workflow in a
+Some Axonwall repositories are SHA-256 object-format repos (64-hex
+commit ids); this repo (`axonwall/example_plugins`) is SHA-1 (40-hex
+commit ids — verified against its `main` ref). Any workflow in a
 SHA-256 repo MUST use `actions/checkout@v6`: `actions/checkout@v4`
 performs a plain SHA-1 `git init` before fetching and fails on a
-SHA-256 repository. Do not downgrade this.
+SHA-256 repository. This repo keeps `checkout@v6` so its CI stays
+correct if it is ever recreated as SHA-256; do not downgrade it.
+`source.ref` accepts either pin length (§3.6).
 
 ## 3. The plugin manifest (`plugin.json`)
 
@@ -152,7 +157,7 @@ The machine-readable form of this section is `catalog.schema.json`
 (`$id: https://axonwall.com/schemas/catalog.schema.json`, JSON Schema
 draft 2020-12). It is the merged form of the TypeScript
 `PluginManifestSchema` (`packages/axonwall_lib/src/schemas/index.ts`
-in the monorepo, as of merged PR #263) and the Go `PluginDefinition`
+in the monorepo, as of merged PRs #263 and #290) and the Go `PluginDefinition`
 reader. Where this spec and the schema disagree, the schema wins —
 report the disagreement as a bug.
 
@@ -168,6 +173,8 @@ report the disagreement as a bug.
 | `author` | string | no (default `Axonwall Community`) | |
 | `defaultEnabled` | boolean | no | Whether the plugin is enabled by default on a fresh appliance. |
 | `dependencies` | string[] | no (default `[]`) | Plugin ids this plugin depends on (§3.3). |
+| `provides` | string[] | no (default `[]`) | Capability names this plugin provides, e.g. `directory`, `dns-authority`, `kerberos`, `mail` (§3.7). Each entry MUST match `^[a-z0-9-]+$`; entries MUST be unique. |
+| `conflicts` | string[] | no (default `[]`) | Plugin ids this plugin cannot run alongside (§3.7). Each entry MUST match `^[a-z0-9-]+$`; entries MUST be unique; a plugin MUST NOT conflict with itself. Entries need not resolve in this catalog. |
 | `systemdUnits` | string[] | no (default `[]`) | systemd unit names the daemon enables for this plugin. |
 | `privileges` | string[] | no (default `[]`) | Declared privileges. Declarative today, NOT enforced by any sandbox (§7.4). |
 | `ldapIntegration` | object | no | See §3.5. `serviceAccountCn` is required when present. |
@@ -297,10 +304,49 @@ Rules:
   Nothing verifies these fields yet; they are reserved so the trust
   model can land without changing the schema.
 
+### 3.7 Capability selection (`provides` / `conflicts`) and backend enums
+
+Two-tier capabilities (directory, DNS authority, mail, …) are selected
+by DesiredState backend enums plus cross-field validation in the
+monorepo. The merged enum values are `identity.backend`:
+`openldap` | `freeipa`; `dnsAuthority.backend`: `bind9` | `freeipa`;
+and `mailGateway.backend`: `mail-gateway` | `enterprise`. The manifest
+fields exist so that selection is declarative and console-visible
+instead of hardcoded id checks ("FreeIPA provides Directory;
+directory-ldap is shadowed in super mode").
+
+Rules for authors:
+
+- Both fields are OPTIONAL and default to `[]`. Omitting them is
+  valid and means "provides no named capability, conflicts with
+  nothing" — most plugins, including `example-hello` (which declares
+  both as empty arrays to show the shape), need neither.
+- `provides[]` entries are capability names, not plugin ids. Multiple
+  plugins MAY provide the same capability — that is the lightweight /
+  enterprise tier model, not an error, and exactly one provider is
+  active per capability.
+- `conflicts[]` entries are plugin ids (e.g. `freeipa` conflicts with
+  `directory-ldap`). They need NOT resolve in this catalog: the
+  conflicting plugin may live in the monorepo or another repo. This is
+  unlike `dependencies[]` (§3.3), which MUST resolve.
+- The fields are declarative only. They do not by themselves select
+  or exclude anything: enforcement is the monorepo's DesiredState
+  backend enums, cross-field validation, and daemon provider
+  selection. In particular, a custom plugin that declares
+  `provides: ["directory"]` does NOT become selectable as the
+  directory backend — the enum values above are fixed in the
+  monorepo schema, so adding a new backend tier is a monorepo change,
+  not a manifest change. Do not claim otherwise in a plugin README.
+- `conflicts` (this field) is not the §8.3 id-conflict policy. §8.3
+  decides which definition wins when two repos ship the same id;
+  this field declares that two different plugins cannot run
+  alongside each other.
+
 ## 4. The catalog (`catalog.json`)
 
 `catalog.json` is the generated index — the single source of truth for
-id, version, category, deps, packages, units, menu, and nftHooks. It is
+id, version, category, deps, provides/conflicts, packages, units, menu,
+and nftHooks. It is
 generated by `scripts/validate-catalog.mjs`. **Do NOT edit it by hand.**
 
 ### 4.1 Format
@@ -340,6 +386,11 @@ express:
   catalog or to a monorepo core id (§3.3); anything else fails with
   the id named.
 - **Duplicate ids across the catalog fail.**
+- **`provides[]` / `conflicts[]` are shape-checked (§3.7).** Entries
+  MUST match `^[a-z0-9-]+$` and be unique, and `conflicts` MUST NOT
+  contain the plugin's own id. `conflicts` entries are NOT required
+  to resolve in this catalog, and multiple plugins providing the same
+  capability is allowed.
 - **`source.ref`, when present, MUST be a pinned commit SHA** (40 or
   64 hex) — never a branch.
 
@@ -472,6 +523,60 @@ compiler, and its hook is registered from the submodule path. Under
 runtime consumption (§9.2) a plugin has NO `compile/` — the nft
 compiler has no runtime hook, and a runtime plugin's card MUST say
 what it cannot do (no nft rules, no config compilation, no UI).
+
+### 5.5 DNS record declarations
+
+A plugin that owns DNS records (MX/SPF/DKIM/DMARC for mail, SRV
+records for directory/Kerberos, …) declares them as data for the
+active DNS backend to render, instead of writing zone files itself.
+The declaration shape (monorepo `DnsRecordDeclarationSchema`;
+`DnsRecordDeclaration` in the official `dns-authority` compiler) is:
+
+```ts
+interface DnsRecordDeclaration {
+  zone?: string;     // inferred by suffix match when omitted
+  name: string;      // relative to the zone ('@' = apex) or an FQDN in it
+  type: 'A' | 'AAAA' | 'CNAME' | 'MX' | 'NS' | 'PTR' | 'SRV' | 'TXT' | 'CAA';
+  value: string;
+  ttl?: number;      // 60–86400 when present
+  owner?: string;    // capability/plugin that owns the record, ^[a-z0-9-]+$
+  priority?: number; // MX/SRV priority when not embedded in value, 0–65535
+}
+```
+
+How declarations reach the renderer today: DesiredState zone records
+(`dnsAuthority.zones[].records[]`) and plugin compiler output (e.g.
+the official mail-gateway's `compileMailRecordDeclarations()`, which
+emits MX, SPF, DMARC, autoconfig, and — only when the daemon supplies
+a real DKIM public key — the DKIM TXT) are handed to the
+`dns-authority` compiler as its `declarations` option, and rendered
+into whichever DNS backend is active (§3.7: BIND9 lightweight, or
+FreeIPA's integrated BIND in the enterprise tier). Ownership is
+per-capability, so a backend takeover re-renders the same
+declarations into the new backend.
+
+Rules for authors:
+
+- Record declarations are compiler output / DesiredState data, NOT a
+  manifest field. There is no `records` field in `plugin.json`; the
+  field set is exact (§3) and an invented field is rejected. A
+  manifest-only (runtime) plugin therefore cannot declare records —
+  record declaration needs compiled-in code, like the rest of §5.
+- A declaration MUST name its `owner` (the capability or plugin id
+  that owns the record) when it comes from plugin compiler output,
+  so conflicts are attributable.
+- Invalid declarations are rejected with a warning, never rendered:
+  unsupported type, invalid name, or an injection-shaped value.
+  A CNAME MUST NOT coexist with other records at the same name.
+- Two owners declaring the same name+type with different values is a
+  conflict: the renderer keeps the first declaration and warns,
+  naming both owners — it never silently overwrites another
+  capability's record. (The long-term conflict policy is still an
+  open program decision; first-wins-with-warning is the merged
+  behavior, so do not rely on overriding another plugin's record.)
+- Secrets never ride in a declaration value from DesiredState: e.g.
+  a DKIM TXT is emitted only from the daemon-supplied public key,
+  never a placeholder.
 
 ## 6. The config schema (`config.schema.json`)
 
@@ -781,7 +886,7 @@ A repo proves it conforms by passing all of these, in CI and locally:
    checked-in `catalog.json` is in sync with `plugins/`). This is
    what CI runs.
 2. **Validator tests pass**: `node --test
-   scripts/validate-catalog.test.mjs` (16/16 in the reference
+   scripts/validate-catalog.test.mjs` (21/21 in the reference
    implementation). The tests are dependency-free (`node:test`).
 3. **Plugin tests pass.** The reference implementation runs its demo
    plugin's tests in CI (13/13: `compile/example-hello.test.ts` +
@@ -793,8 +898,9 @@ A repo proves it conforms by passing all of these, in CI and locally:
 5. **Every `plugin.json` validates against `catalog.schema.json`**
    (ajv draft 2020-12 in the reference implementation's checks), and
    every `config.schema.json` is a valid JSON Schema.
-6. **CI uses `actions/checkout@v6`** for SHA-256 repos (§2.4). The
-   reference CI also pins Node.js 24.
+6. **CI uses `actions/checkout@v6`** (required for SHA-256 repos,
+   §2.4; this repo is SHA-1 and keeps v6). The reference CI also
+   pins Node.js 24.
 
 The reference implementation's CI (`.github/workflows/ci.yml`) runs
 all of the above on every push to `main` and every pull request, and
@@ -811,7 +917,7 @@ Read this section first before acting on anything else in this spec.
 It is the difference between a repo you can author today and a
 facility you cannot use yet.
 
-### 12.1 Implemented today (2026-12-07)
+### 12.1 Implemented today (2026-12-13)
 
 - **The Batch 0 contract** (monorepo PR #263, merged 2026-12-07 as
   `2fd504e5cf1e`): the nft hook registry
@@ -825,11 +931,15 @@ facility you cannot use yet.
   packages, units, and binaries; the `plugin.json` leg was a
   documented TODO for Batch 1.
 - **The official plugins repo** (`axonwall/plugins`, main
-  `909a58193b64`): skeleton (catalog schema, validator, template,
-  contract, CI — PR #1) plus the four Batch 1 nft plugins merged
-  (reverse-proxy-waf, caching-proxy, netboot-pxe, mail-gateway — PRs
-  #2–#5). The four manifests were copied from both live definitions
-  and agree on every field (all 1.0.0).
+  `7508f910ff96`): skeleton (catalog schema, validator, template,
+  contract, CI), the Batch 1 nft plugins (reverse-proxy-waf,
+  caching-proxy, netboot-pxe, mail-gateway), decknexus, and — merged
+  2026-12-13 in its PR #1, with monorepo PR #290 — the capability
+  program's plugin half: manifest `provides`/`conflicts` (§3.7),
+  the `dns-authority` BIND9 plugin with record declarations (§5.5),
+  and mail-gateway submission/DKIM/relay with mail record
+  declarations. This repo's `catalog.schema.json` and validator are
+  copied from that merged state.
 - **This example repo** (`axonwall/example_plugins`, PR #1): one real
   demo plugin (`example-hello` 0.1.0 — config-only, writes
   `/etc/axonwall/example-hello/greeting.txt` from its config, no
@@ -837,7 +947,7 @@ facility you cannot use yet.
   `catalog.json` + `catalog.schema.json` (schema copied verbatim from
   the official repo), `scripts/validate-catalog.mjs` + tests, the
   authoring guide, and CI with `checkout@v6`. Verified: validator
-  pass + `--check` (1 plugin), validator tests 16/16, example plugin
+  pass + `--check` (1 plugin), validator tests 21/21, example plugin
   tests 13/13, `tsc --noEmit` clean, `plugin.json` validates against
   the schema (ajv draft 2020-12).
 - **This spec** (this document, PR #2 in this repo).
@@ -903,7 +1013,8 @@ decisions.
   in the official plugins repo.
 - **Official plugins repo:**
   [`axonwall/plugins`](https://github.com/axonwall/plugins) — main
-  `909a58193b64` (skeleton + four nft plugins merged).
+  `7508f910ff96` (capability program plugins half merged 2026-12-13,
+  its PR #1; monorepo half PR #290).
 - **Manifest schema:** `catalog.schema.json` in the official plugins
   repo (copied verbatim into this repo); `$id:
   https://axonwall.com/schemas/catalog.schema.json`, JSON Schema draft

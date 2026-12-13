@@ -30,6 +30,10 @@ default), it writes nothing.
   (table `inet filter`, chain `example-hello`) to show where rules
   would go, but `compileNftRules` returns an empty contribution.
   A real plugin returns its `sets` and `rules` there.
+- Provides no capability and conflicts with nothing: the manifest's
+  `provides` and `conflicts` are both `[]` (the optional capability
+  metadata from the capability program — see SPEC.md §3.7). It also
+  declares no DNS records (§5.5).
 
 ## Install
 
@@ -75,5 +79,5 @@ the id in `plugin.json` (and in `compile/index.ts`'s `pluginId` and
 own compiler, update `config.schema.json`, and run
 `node scripts/validate-catalog.mjs` from the repo root to regenerate
 `catalog.json`. The validator fails on duplicate ids, unknown
-dependencies, `core-*` ids, and `SHA256_TODO_*` markers — fix what it
-reports before opening a PR.
+dependencies, `core-*` ids, malformed `provides`/`conflicts`, and
+`SHA256_TODO_*` markers — fix what it reports before opening a PR.
