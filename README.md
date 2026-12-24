@@ -4,7 +4,7 @@ An example custom plugin repo for EluvixOS.
 
 This repo is a **working example** of a third-party (custom) plugin
 repo — the kind of repo a person adds to EluvixOS alongside the
-official `axonwall/plugins` repo. It contains one real demo plugin,
+official `Eluvixos/plugins` repo. It contains one real demo plugin,
 [`example-hello`](plugins/example-hello/), and the same tooling the
 official repo uses (catalog schema, validator, CI), so you can copy
 this repo, rename it, replace the demo plugin with your own, and have
@@ -41,7 +41,7 @@ example_plugins/
   README.md                  # this file
   LICENSE                    # MIT (this repo's license; the official plugins repo is GPL-2.0-or-later)
   catalog.json               # generated index (do not edit by hand)
-  catalog.schema.json        # JSON Schema for a plugin manifest (copied from axonwall/plugins)
+  catalog.schema.json        # JSON Schema for a plugin manifest (copied from Eluvixos/plugins)
   plugins/
     example-hello/           # the demo plugin
       plugin.json            # the manifest (the canonical definition)
@@ -73,7 +73,7 @@ the authoring guide in this repo covers how to write one in a custom
 repo.
 
 The contract was extracted in Batch 0 (monorepo PR
-[axonwall/axonwall #263](https://github.com/Eluvixos/eluvixos/pull/263),
+[Eluvixos/eluvixos #263](https://github.com/Eluvixos/eluvixos/pull/263),
 merged 2026-12-07): a source-agnostic nft hook registry replaces the
 static plugin-compiler imports, a Go manifest reader builds
 `PluginDefinition` values from `plugin.json`, and a CI drift gate
@@ -102,7 +102,7 @@ trust model in full, and says plainly what is not built yet.
 
 Every plugin carries a `source` provenance block (repo, URL, pinned
 ref, official flag, reserved verification fields). This repo's plugin
-says `official: false` and names `axonwall/example_plugins` — that is
+says `official: false` and names `Eluvixos/example_plugins` — that is
 what makes it a custom plugin rather than an official one. Ids are a
 single global namespace: official wins by default, and a custom repo
 may replace an official plugin only via an explicit `overrides[]`
@@ -112,7 +112,7 @@ provided by a custom repo. The tooling in this repo is source-agnostic
 
 ## License
 
-MIT. The official plugins repo (`axonwall/plugins`) is
+MIT. The official plugins repo (`Eluvixos/plugins`) is
 GPL-2.0-or-later; this example repo is deliberately MIT so you can
 copy it into a repo under any license. Your plugins' own licenses are
 yours to choose — note them in each plugin's README.
