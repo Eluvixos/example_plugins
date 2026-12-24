@@ -40,7 +40,7 @@ describe('example-hello manifest', () => {
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
     expect(manifest.source.official).toBe(false);
     expect(manifest.source.repo).toBe('axonwall/example_plugins');
-    expect(manifest.source.url).toBe('https://github.com/axonwall/example_plugins');
+    expect(manifest.source.url).toBe('https://github.com/Eluvixos/example_plugins');
   });
 
   it('installs nothing: no packages, no services, no bundled binaries', () => {

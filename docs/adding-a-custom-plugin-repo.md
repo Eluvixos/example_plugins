@@ -1,7 +1,7 @@
-# Adding a custom plugin repo to Axonwall
+# Adding a custom plugin repo to EluvixOS
 
 This guide is for a person authoring a custom plugin repo — a repo of
-Axonwall plugins that is not the official `axonwall/plugins` repo. It
+EluvixOS plugins that is not the official `axonwall/plugins` repo. It
 covers the repo layout, the manifest, signing and trust, validation,
 update tracking, and the offline story. This repo
 (`axonwall/example_plugins`) is the working reference: it contains one
@@ -14,7 +14,7 @@ Read this first, because it decides what you can do today.
 
 **Built today (repo-authoring side):** the plugin contract (manifest
 schema, compiler hook, Go manifest reader, drift gate — monorepo PR
-[#263](https://github.com/axonwall/axonwall/pull/263)), the capability
+[#263](https://github.com/Eluvixos/eluvixos/pull/263)), the capability
 metadata merged 2026-12-13 (manifest `provides`/`conflicts`, DesiredState
 backend enums, DNS record declarations — `axonwall/plugins` PR #1 and
 monorepo PR #290), the official plugins repo layout and tooling, and
@@ -40,7 +40,7 @@ registration works now.
 
 ## What a custom plugin repo is
 
-A custom plugin repo is a git repo holding one or more Axonwall
+A custom plugin repo is a git repo holding one or more EluvixOS
 plugins, in the same layout as the official repo. It is "custom"
 because it is not `axonwall/plugins`: its plugins carry a `source`
 provenance block naming your repo with `official: false`, and the
@@ -105,7 +105,7 @@ ignored (TS-side only), and every `binaries[]` entry must carry a real
 64-hex sha256 pin.
 
 The full field reference is the official repo's
-[plugin contract](https://github.com/axonwall/plugins/blob/main/docs/plugin-contract.md)
+[plugin contract](https://github.com/Eluvixos/plugins/blob/main/docs/plugin-contract.md)
 (§1, the manifest). The rules that most often bite a new author:
 
 | Rule | What it means |
@@ -153,7 +153,7 @@ custom rather than official:
 ```json
 "source": {
   "repo": "axonwall/example_plugins",
-  "url": "https://github.com/axonwall/example_plugins",
+  "url": "https://github.com/Eluvixos/example_plugins",
   "official": false,
   "verification": {}
 }
@@ -196,7 +196,7 @@ The important properties:
   root, and the registry is first-wins per id: a later hook for the
   same id is shadowed, never silently replacing an earlier one.
 - When the plugin is consumed by the monorepo, import the real types
-  from `@axonwall/lib` and delete the local structural stand-ins in
+  from `@eluvixos/lib` and delete the local structural stand-ins in
   the compile file. The monorepo's `NftPluginHook` type is the
   authority.
 
@@ -344,7 +344,7 @@ is compiled into the `.deb`/ISO. A custom plugin under build-time
 consumption is a full plugin. The daemon, the UI bundle, and the
 offline story are unchanged. The cost is that a custom plugin reaches
 a box only via a new appliance build — and the appliance updater polls
-`github.com/axonwall/axonwall/releases`, where a user-built image is
+`github.com/Eluvixos/eluvixos/releases`, where a user-built image is
 not published. So a build-time custom repo needs either (a) the
 operator builds and manually installs the `.deb` (works today, no new
 code), or (b) a configurable update channel (the updater accepts a
@@ -456,11 +456,11 @@ not trust — it uses the same verification as the network path.
 ## Where to read more
 
 - The plugin contract (the interface a plugin must satisfy):
-  [`axonwall/plugins` `docs/plugin-contract.md`](https://github.com/axonwall/plugins/blob/main/docs/plugin-contract.md)
+  [`axonwall/plugins` `docs/plugin-contract.md`](https://github.com/Eluvixos/plugins/blob/main/docs/plugin-contract.md)
 - The custom plugin repos design (the facility this guide is based
   on): `~/scratch/plugins-custom-repos-design.md` in the monorepo
   workspace (design doc; the registration facility it describes is
   not implemented yet).
 - The official plugins repo (the canonical repo to mirror):
-  [`axonwall/plugins`](https://github.com/axonwall/plugins)
+  [`axonwall/plugins`](https://github.com/Eluvixos/plugins)
 - This repo's demo plugin: [`plugins/example-hello/`](../plugins/example-hello/)

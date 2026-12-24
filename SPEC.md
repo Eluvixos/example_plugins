@@ -5,11 +5,11 @@ facility that consumes it is **designed but not built** (see §12). Do not
 read this spec as a claim that registration works today — it does not.
 
 **Scope:** this spec defines what a git repository must contain to be a
-valid Axonwall custom plugin repo, and the rules the appliance applies
+valid EluvixOS custom plugin repo, and the rules the appliance applies
 to it. It is grounded in the Batch 0 contract (monorepo PR
-[#263](https://github.com/axonwall/axonwall/pull/263), merged
+[#263](https://github.com/Eluvixos/eluvixos/pull/263), merged
 2026-12-07), the capability program (official plugins repo
-[`axonwall/plugins`](https://github.com/axonwall/plugins) PR #1, merged
+[`axonwall/plugins`](https://github.com/Eluvixos/plugins) PR #1, merged
 2026-12-13 as `7508f910ff96`, and monorepo PR #290, merged 2026-12-13 —
 manifest `provides`/`conflicts`, DesiredState backend enums, and DNS
 record declarations, §3.7 and §5.5), the custom plugin repos design
@@ -23,7 +23,7 @@ this spec wins — report the disagreement as a bug.
 
 ## 1. Purpose and scope
 
-A **custom plugin repo** is a git repo holding one or more Axonwall
+A **custom plugin repo** is a git repo holding one or more EluvixOS
 plugins that is not the official `axonwall/plugins` repo. Its plugins
 carry a `source` provenance block naming the repo with
 `official: false`, and the appliance treats them as third-party.
@@ -133,7 +133,7 @@ repo-specific values are the plugin manifests themselves and the
 
 ### 2.4 SHA-1 and SHA-256 repositories
 
-Some Axonwall repositories are SHA-256 object-format repos (64-hex
+Some EluvixOS repositories are SHA-256 object-format repos (64-hex
 commit ids); this repo (`axonwall/example_plugins`) is SHA-1 (40-hex
 commit ids — verified against its `main` ref). Any workflow in a
 SHA-256 repo MUST use `actions/checkout@v6`: `actions/checkout@v4`
@@ -154,7 +154,7 @@ exceptions: they are TS-side only, so the reader accepts and ignores
 them.
 
 The machine-readable form of this section is `catalog.schema.json`
-(`$id: https://axonwall.com/schemas/catalog.schema.json`, JSON Schema
+(`$id: https://eluvix.com/schemas/catalog.schema.json`, JSON Schema
 draft 2020-12). It is the merged form of the TypeScript
 `PluginManifestSchema` (`packages/axonwall_lib/src/schemas/index.ts`
 in the monorepo, as of merged PRs #263 and #290) and the Go `PluginDefinition`
@@ -170,7 +170,7 @@ report the disagreement as a bug.
 | `version` | string, non-empty | **yes** | Version of the plugin's own integration — independent per-plugin semver (`MAJOR.MINOR.PATCH`). Upstream-app versions stay inside the manifest (e.g. `suricata-ids 7.0.8` tracks Suricata). Update tracking compares this field (§9). |
 | `category` | `core_role` \| `extension` | no (default `extension`) | `core_role` is rejected in a custom repo's catalog — core plugins stay in the monorepo. |
 | `description` | string | no (default `''`) | Short human-readable description. |
-| `author` | string | no (default `Axonwall Community`) | |
+| `author` | string | no (default `EluvixOS Community`) | |
 | `defaultEnabled` | boolean | no | Whether the plugin is enabled by default on a fresh appliance. |
 | `dependencies` | string[] | no (default `[]`) | Plugin ids this plugin depends on (§3.3). |
 | `provides` | string[] | no (default `[]`) | Capability names this plugin provides, e.g. `directory`, `dns-authority`, `kerberos`, `mail` (§3.7). Each entry MUST match `^[a-z0-9-]+$`; entries MUST be unique. |
@@ -269,7 +269,7 @@ Every manifest carries an OPTIONAL `source` block:
 ```json
 {
   "repo": "axonwall/example_plugins",
-  "url": "https://github.com/axonwall/example_plugins",
+  "url": "https://github.com/Eluvixos/example_plugins",
   "ref": "<pinned commit SHA, 40 or 64 hex — never a branch>",
   "official": false,
   "verification": {
@@ -481,7 +481,7 @@ is the smallest valid shape:
 - It exports one hook, `exampleHelloHook`, with
   `pluginId: "example-hello"` and `source: { repo:
   "axonwall/example_plugins", url:
-  "https://github.com/axonwall/example_plugins", official: false }`.
+  "https://github.com/Eluvixos/example_plugins", official: false }`.
 - `compileNftRules` returns an empty contribution (`{ sets: [], rules:
   [] }`): the demo emits no firewall rules. Its manifest still
   declares an `nftHooks` entry (table `inet filter`, chain
@@ -498,9 +498,9 @@ is the smallest valid shape:
   inject newlines or control bytes into a generated file.
 
 The hook file in this repo uses local structural stand-ins for the
-`@axonwall/lib` types so the example reads without a dependency on
-`@axonwall/lib` in this repo. When the plugin is consumed by the
-monorepo, the real types are imported from `@axonwall/lib` and the
+`@eluvixos/lib` types so the example reads without a dependency on
+`@eluvixos/lib` in this repo. When the plugin is consumed by the
+monorepo, the real types are imported from `@eluvixos/lib` and the
 stand-ins are deleted.
 
 ### 5.3 What `compile/` MUST NOT contain
@@ -518,7 +518,7 @@ stand-ins are deleted.
 ### 5.4 Compile and runtime consumption
 
 Under build-time consumption (the primary path, §9.1) a plugin's
-`compile/` is compiled into `@axonwall/lib` like any official plugin's
+`compile/` is compiled into `@eluvixos/lib` like any official plugin's
 compiler, and its hook is registered from the submodule path. Under
 runtime consumption (§9.2) a plugin has NO `compile/` — the nft
 compiler has no runtime hook, and a runtime plugin's card MUST say
@@ -695,7 +695,7 @@ without them:
 - **Allow-listing as a separate concept.** Not needed as a separate
   mechanism: registration **is** the allow-list. Only repos an admin
   explicitly adds are trusted. There is no "discover and install from
-  a public directory" in this design — `plugins.axonwall.com` stays
+  a public directory" in this design — `plugins.eluvix.com` stays
   catalog-only and does not become an app store.
 - **Reproducible-build attestation for custom repos.** Nice for the
   official repo's own CI; out of scope for custom repos in v1.
@@ -789,7 +789,7 @@ from an official one except for its `source` provenance. The daemon,
 the UI bundle, and the offline story are unchanged (§10).
 
 One cost of Tier 1 MUST be solved: the appliance updater polls
-`github.com/axonwall/axonwall/releases`. A user-built image is not
+`github.com/Eluvixos/eluvixos/releases`. A user-built image is not
 there. So Tier 1 needs **either** (i) the operator builds and manually
 installs the `.deb` (works today, no new code), **or** (ii) a
 configurable update channel (the updater accepts a custom release base
@@ -1002,22 +1002,22 @@ decisions.
 ## 13. References
 
 - **This repo (reference implementation):**
-  [`axonwall/example_plugins`](https://github.com/axonwall/example_plugins)
+  [`axonwall/example_plugins`](https://github.com/Eluvixos/example_plugins)
   — PR #1 (the worked example: `example-hello`, catalog, validator,
   authoring guide, CI); PR #2 (this spec).
 - **Authoring guide (tutorial):**
   [`docs/adding-a-custom-plugin-repo.md`](docs/adding-a-custom-plugin-repo.md)
   in this repo.
 - **Plugin contract (the interface a plugin must satisfy):**
-  [`docs/plugin-contract.md`](https://github.com/axonwall/plugins/blob/main/docs/plugin-contract.md)
+  [`docs/plugin-contract.md`](https://github.com/Eluvixos/plugins/blob/main/docs/plugin-contract.md)
   in the official plugins repo.
 - **Official plugins repo:**
-  [`axonwall/plugins`](https://github.com/axonwall/plugins) — main
+  [`axonwall/plugins`](https://github.com/Eluvixos/plugins) — main
   `7508f910ff96` (capability program plugins half merged 2026-12-13,
   its PR #1; monorepo half PR #290).
 - **Manifest schema:** `catalog.schema.json` in the official plugins
   repo (copied verbatim into this repo); `$id:
-  https://axonwall.com/schemas/catalog.schema.json`, JSON Schema draft
+  https://eluvix.com/schemas/catalog.schema.json`, JSON Schema draft
   2020-12.
 - **Custom plugin repos design (the facility design):**
   `~/scratch/plugins-custom-repos-design.md` — registration (§1),
@@ -1031,6 +1031,6 @@ decisions.
 - **Docs/plugins architecture report:**
   `~/scratch/docs-plugins-architecture-report.md`.
 - **Batch 0 contract (monorepo):** PR
-  [#263](https://github.com/axonwall/axonwall/pull/263), merged
+  [#263](https://github.com/Eluvixos/eluvixos/pull/263), merged
   2026-12-07 as `2fd504e5cf1e` — hook registry, Go manifest reader,
   drift gate, provenance `source`.

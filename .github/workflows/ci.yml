@@ -1,6 +1,6 @@
 # Example plugins CI
 #
-# Some Axonwall repos are SHA-256 object-format, where checkout MUST be v6;
+# Some EluvixOS repos are SHA-256 object-format, where checkout MUST be v6;
 # actions/checkout@v4 performs a plain SHA-1 `git init` before fetching
 # and fails on a SHA-256 repository. Do not downgrade this.
 #

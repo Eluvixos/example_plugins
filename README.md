@@ -1,9 +1,9 @@
 # example_plugins
 
-An example custom plugin repo for Axonwall.
+An example custom plugin repo for EluvixOS.
 
 This repo is a **working example** of a third-party (custom) plugin
-repo — the kind of repo a person adds to Axonwall alongside the
+repo — the kind of repo a person adds to EluvixOS alongside the
 official `axonwall/plugins` repo. It contains one real demo plugin,
 [`example-hello`](plugins/example-hello/), and the same tooling the
 official repo uses (catalog schema, validator, CI), so you can copy
@@ -68,12 +68,12 @@ means installing distro packages, downloading sha256-verified bundled
 binaries, enabling systemd units, and writing the config files the
 plugin's compiler produces. The full interface a plugin must satisfy
 is in the official repo's
-[docs/plugin-contract.md](https://github.com/axonwall/plugins/blob/main/docs/plugin-contract.md);
+[docs/plugin-contract.md](https://github.com/Eluvixos/plugins/blob/main/docs/plugin-contract.md);
 the authoring guide in this repo covers how to write one in a custom
 repo.
 
 The contract was extracted in Batch 0 (monorepo PR
-[axonwall/axonwall #263](https://github.com/axonwall/axonwall/pull/263),
+[axonwall/axonwall #263](https://github.com/Eluvixos/eluvixos/pull/263),
 merged 2026-12-07): a source-agnostic nft hook registry replaces the
 static plugin-compiler imports, a Go manifest reader builds
 `PluginDefinition` values from `plugin.json`, and a CI drift gate
