@@ -928,8 +928,8 @@ facility you cannot use yet.
   the `source` provenance field on the schema and on
   `PluginDefinition` / `PluginStatus`. The drift gate checks the
   TypeScript manifest against the Go definition on id, version,
-  packages, units, and binaries; the `plugin.json` leg was a
-  documented TODO for Batch 1.
+  packages, units, and binaries; the `plugin.json` leg was deferred
+  to Batch 1.
 - **The official plugins repo** (`axonwall/plugins`, main
   `7508f910ff96`): skeleton (catalog schema, validator, template,
   contract, CI), the Batch 1 nft plugins (reverse-proxy-waf,
@@ -1028,6 +1028,68 @@ decisions.
 - **Plugins migration plan:**
   `~/scratch/track4/plugins-migration-plan.md` (§4 Batch 1: the nft
   four, then the literals-deletion completion PR; Batches 2–5).
+
+## 14. Worked Input/Output Examples
+
+### Example 1: Validate catalog in check mode (clean repo)
+
+**Command:**
+```bash
+node scripts/validate-catalog.mjs --check
+```
+
+**Expected Output:**
+```text
+catalog valid: 1 plugin(s)
+```
+
+**Exit code:** `0`
+
+### Example 2: Run validator unit tests
+
+**Command:**
+```bash
+node --test scripts/validate-catalog.test.mjs
+```
+
+**Expected Output:**
+```text
+✔ validateManifest (8.795685ms)
+ℹ tests 21
+ℹ suites 1
+ℹ pass 21
+ℹ fail 0
+```
+
+**Exit code:** `0`
+
+## 15. Edge & Error Cases
+
+- **Unresolved hash marker:** Any binary entry carrying a `SHA256_TODO_*`
+  placeholder instead of a 64-hex `sha256` pin is rejected by
+  `scripts/validate-catalog.mjs` and the Go manifest reader with a non-zero
+  exit code.
+- **Reserved core ID prefix:** Any plugin whose `id` begins with `core-` is
+  rejected because core roles live exclusively in `Eluvixos/eluvixos`.
+- **Unknown manifest fields:** `DisallowUnknownFields` in the Go reader and
+  the allowlist in `scripts/validate-catalog.mjs` reject typos or undeclared
+  fields immediately rather than ignoring them silently.
+- **Catalog drift:** Running `node scripts/validate-catalog.mjs --check` when
+  `catalog.json` is out of sync with `plugins/*/plugin.json` exits with status
+  `1` without modifying files on disk.
+- **Unpinned provenance ref:** When `source.ref` is supplied, non-commit refs
+  (branch names or tags) are rejected; only 40-hex SHA-1 or 64-hex SHA-256
+  commit hashes are accepted.
+
+## 16. Anti-Erosion & Module Boundaries
+
+- **Core vs. repo seam:** Runtime enforcement (`DisallowUnknownFields`,
+  `verifyBundledBinaries()`) stays in `Eluvixos/eluvixos`, while plugin repos
+  own only manifests, `catalog.json`, `catalog.schema.json`, and compile hooks.
+- **Zero-dependency validator:** `scripts/validate-catalog.mjs` uses only
+  Node.js built-ins so CI and air-gapped environments validate manifests without
+  fetching npm packages.
+
 - **Docs/plugins architecture report:**
   `~/scratch/docs-plugins-architecture-report.md`.
 - **Batch 0 contract (monorepo):** PR
